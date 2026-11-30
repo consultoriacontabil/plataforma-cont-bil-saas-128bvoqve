@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { useToast } from '@/hooks/use-toast'
-import contratoMd from '@/docs/contrato-integracao-elliza.md?raw'
+import contratoMd from '../../docs/contrato-integracao-elliza.md?raw'
 
 /**
  * Contrato de Integração ELLIZA ↔ Rumo.
