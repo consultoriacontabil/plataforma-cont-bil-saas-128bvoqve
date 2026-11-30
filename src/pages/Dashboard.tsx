@@ -70,6 +70,7 @@ import { DashboardObrigacoes } from '@/components/dashboard/DashboardObrigacoes'
 import { DashboardPendencias } from '@/components/dashboard/DashboardPendencias'
 import { DashboardWorkflowPanel } from '@/components/dashboard/DashboardWorkflowPanel'
 import { DashboardMonitorCnds } from '@/components/dashboard/DashboardMonitorCnds'
+import PainelSaudePonteElliza from '@/components/PainelSaudePonteElliza'
 
 export default function Dashboard() {
   const { user, tenant, member, refreshAuth } = useAuth()
@@ -760,6 +761,13 @@ export default function Dashboard() {
           onWorkflowCreated={() => loadData()}
         />
       </section>
+
+      {/* SEÇÃO 1.6 EM DESTAQUE: Saúde da Ponte ELLIZA → Rumo */}
+      {!isCliente && (
+        <section aria-label="Saúde da Ponte ELLIZA Rumo">
+          <PainelSaudePonteElliza />
+        </section>
+      )}
 
       {/* SEÇÃO 2 EM DESTAQUE: Pendências em Destaque (1/2) + Solicitações & Workflow (1/2) */}
       <section
