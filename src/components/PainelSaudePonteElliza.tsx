@@ -26,6 +26,26 @@ const NIVEL_STYLES: Record<string, string> = {
   executar_com_aprovacao: 'bg-amber-50 text-amber-700 border-amber-200',
 }
 
+/** Rótulo legível por atividade (contrato ELLIZA→Rumo: 10 diretivas semeadas). */
+const ATIVIDADE_LABELS: Record<string, string> = {
+  consultar_cnpj: 'Consultar CNPJ',
+  cnd_federal: 'CND Federal',
+  cnd_estadual: 'CND Estadual',
+  cnd_municipal: 'CND Municipal',
+  cndt: 'CNDT',
+  comprovante_cnpj: 'Comprovante CNPJ',
+  extrair_documento: 'Extrair Documento',
+  pesquisa_tributaria: 'Pesquisa Tributária',
+  whatsapp_envio: 'Envio WhatsApp',
+  conciliar_xml: 'Conciliação XML',
+  folha_dp: 'Folha & DP',
+  fiscal_apuracao: 'Apuração Fiscal',
+  contabil_lancamentos: 'Lançamentos Contábeis',
+  obrigacoes_transmissao: 'Transmissão de Obrigações',
+  cobranca: 'Cobrança',
+  atendimento: 'Atendimento 24/7',
+}
+
 const fmtHora = (iso?: string) => (iso ? formatDateTimePtBr(iso) : '—')
 
 export default function PainelSaudePonteElliza() {
@@ -225,7 +245,10 @@ export default function PainelSaudePonteElliza() {
                       'border-slate-200 bg-slate-50 text-slate-600'
                     }`}
                   >
-                    {d.atividade}: {d.nivel_autonomia.replace(/_/g, ' ')}
+                    {ATIVIDADE_LABELS[d.atividade] || d.atividade}:{' '}
+                    {d.nivel_autonomia === 'autonomo'
+                      ? 'autônomo'
+                      : d.nivel_autonomia.replace(/_/g, ' ')}
                   </Badge>
                 ))}
                 {(saude?.diretivas.length || 0) === 0 && (
