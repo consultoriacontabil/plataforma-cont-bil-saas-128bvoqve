@@ -186,6 +186,8 @@ export default function Layout() {
     if (path.startsWith('/fecho-mensal')) return 'Fecho Mensal & Checklist'
     if (path.startsWith('/relatorios-contabeis')) return 'DRE & Balanço Patrimonial'
     if (path.startsWith('/contratos')) return 'Contratos & Propostas de Honorários'
+    if (path.startsWith('/manual-operacional'))
+      return 'Manual Operacional da Plataforma (POP POC-001)'
     if (path.startsWith('/manual')) return 'Manual de Ativação das Funções'
     if (path.startsWith('/pop-treinamento')) return 'POP & Treinamento Elliza'
     if (path.startsWith('/portal-acessos')) return 'Gestão de Acessos ao Portal'
@@ -326,6 +328,11 @@ export default function Layout() {
         { label: 'Integrações', to: '/integracoes', icon: Compass },
         { label: 'Portal do Cliente', to: '/portal-acessos', icon: Users },
         { label: 'Manual de Ativação', to: '/manual', icon: BookOpen },
+        {
+          label: 'Manual Operacional (POP)',
+          to: '/manual-operacional',
+          icon: FileCheck,
+        },
         { label: 'POP / Treinamento', to: '/pop-treinamento', icon: HelpCircle, badge: 'Elliza' },
         { label: 'Rumo Whats', to: '/extensao', icon: MessageSquare },
         { label: 'Contratos & Propostas', to: '/contratos', icon: FileCheck },

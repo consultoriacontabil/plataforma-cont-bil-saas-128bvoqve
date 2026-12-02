@@ -55,6 +55,7 @@ import PesquisaTributariaPage from '@/pages/PesquisaTributariaPage'
 import MonitoramentoLegislativoPage from '@/pages/MonitoramentoLegislativo'
 import PopTreinamentoPage from '@/pages/PopTreinamento'
 import ManualPage from '@/pages/Manual'
+import ManualOperacionalPage from '@/pages/ManualOperacional'
 import LotePage from '@/pages/LotePage'
 import ParametrosNormativosPage from '@/pages/ParametrosNormativosPage'
 import BackupPage from '@/pages/BackupPage'
@@ -157,6 +158,7 @@ export default function App() {
             <Route path="/extensao" element={<ExtensaoWhatsAppPage />} />
             {/* Gestão */}
             <Route path="/manual" element={<ManualPage />} />
+            <Route path="/manual-operacional" element={<ManualOperacionalPage />} />
             <Route path="/pop-treinamento" element={<PopTreinamentoPage />} />
             <Route path="/portal-acessos" element={<PortalAcessosPage />} />
             <Route path="/usuarios" element={<Usuarios />} />

@@ -336,4 +336,78 @@
   [role='dialog'] > div > div:last-child {
     display: none !important;
   }
+
+  /* ===== Manual Operacional (PDF via window.print) ===== */
+  /* Esconde tudo que não é o manual: sidebar do Layout, toasts etc. */
+  body > #root > div > .pop-nao-imprimir,
+  body > #root > div > nav,
+  body > #root > div > aside {
+    display: none !important;
+  }
+
+  /* A capa do manual é um <header>, que a regra genérica acima esconde:
+     devolve-a à impressão (mais específica, vence o !important genérico). */
+  header.pop-capa {
+    display: flex !important;
+  }
+  .pop-capa .pop-nao-imprimir {
+    display: none !important;
+  }
+
+  /* Corpo do manual em coluna única, paginado por rotina. */
+  .pop-rotina {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .pop-rotina + .pop-rotina {
+    break-before: page;
+    page-break-before: always;
+  }
+  .pop-etapa {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  /* Fluxo visual: diagrama horizontal com setas, sem quebras no meio. */
+  .pop-fluxo {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center;
+    gap: 0 !important;
+    overflow: visible !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .pop-fluxo-item {
+    display: flex !important;
+    align-items: center;
+    white-space: nowrap;
+  }
+  /* A4 útil ≈ 700pt: força quebra de linha entre itens se o fluxo exceder. */
+  .pop-fluxo {
+    flex-wrap: wrap !important;
+  }
+  .pop-fluxo-item {
+    break-inside: avoid;
+  }
+  .pop-seta {
+    color: #0f766e !important;
+    font-weight: 700;
+    font-size: 14pt;
+  }
+  .pop-capa {
+    border: none !important;
+    box-shadow: none !important;
+  }
+  .pop-rodape {
+    border: none !important;
+    margin-top: 12pt;
+    font-size: 8pt;
+    color: #475569 !important;
+  }
+  /* Bordas de cartões/etapas visíveis no PDF (Tailwind shadow-2xs some). */
+  .pop-etapa,
+  .pop-rotina section {
+    box-shadow: none !important;
+  }
 }
