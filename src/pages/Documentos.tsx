@@ -408,7 +408,8 @@ export default function Documentos() {
     }
   }
 
-  const nomeEmpresa = (doc: Documento) => {
+  const nomeEmpresa = (doc: Documento | null | undefined) => {
+    if (!doc) return '—'
     const vinculada = doc.expand?.empresa_id?.nome_fantasia || doc.expand?.empresa_id?.razao_social
     if (vinculada) return vinculada
     // Sem vínculo definitivo: mostra a sugestão da leitura, se houver
@@ -882,8 +883,7 @@ export default function Documentos() {
                   {selectedDoc?.nome_arquivo}
                 </DialogTitle>
                 <DialogDescription className="text-xs text-[#64748B]">
-                  {nomeEmpresa(selectedDoc as Documento)} • Enviado em{' '}
-                  {formatDatePtBr(selectedDoc?.created)}
+                  {nomeEmpresa(selectedDoc)} • Enviado em {formatDatePtBr(selectedDoc?.created)}
                 </DialogDescription>
               </div>
             </div>

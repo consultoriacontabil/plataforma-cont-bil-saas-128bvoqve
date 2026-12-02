@@ -58,7 +58,8 @@ export const FilaSugestoesVinculo: React.FC<FilaSugestoesVinculoProps> = ({
 
   if (pendentes.length === 0) return null
 
-  const nomeEmpresaSugerida = (doc: Documento) => {
+  const nomeEmpresaSugerida = (doc: Documento | null | undefined) => {
+    if (!doc) return '—'
     const expandida = doc.expand?.empresa_sugerida
     if (expandida) return expandida.nome_fantasia || expandida.razao_social
     const emp = empresas.find((e) => e.id === doc.empresa_sugerida)
@@ -162,8 +163,8 @@ export const FilaSugestoesVinculo: React.FC<FilaSugestoesVinculoProps> = ({
 }
 
 /** Badge de confiança da leitura — usado na lista do GED */
-export const BadgeConfiancaLeitura: React.FC<{ doc: Documento }> = ({ doc }) => {
-  if (!doc.empresa_confianca) return null
+export const BadgeConfiancaLeitura: React.FC<{ doc: Documento | null | undefined }> = ({ doc }) => {
+  if (!doc?.empresa_confianca) return null
   const map = {
     alta: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     media: 'bg-amber-50 text-amber-800 border-amber-200',
