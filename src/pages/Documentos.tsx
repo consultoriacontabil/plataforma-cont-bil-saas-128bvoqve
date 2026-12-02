@@ -3,24 +3,23 @@ import {
   FileText,
   UploadCloud,
   Search,
-  Filter,
   Eye,
   Download,
   Trash2,
   FileCheck,
   FileSpreadsheet,
   FileImage,
-  FileCode,
   File,
   X,
   Loader2,
   Building2,
-  Calendar,
-  User as UserIcon,
   CheckCircle2,
+  Sparkles,
+  Bot,
+  ScanText,
 } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
-import { documentosService } from '@/services/documentos'
+import { documentosService, type LeituraGedResultado } from '@/services/documentos'
 import { empresasService } from '@/services/empresas'
 import { pedidosDocumentosService } from '@/services/pedidosDocumentosService'
 import { useRealtime } from '@/hooks/use-realtime'
@@ -51,7 +50,14 @@ import { useToast } from '@/hooks/use-toast'
 import pb from '@/lib/pocketbase/client'
 import { cn } from '@/lib/utils'
 import { ellizaComandosService } from '@/services/ellizaComandosService'
-import { Bot, Sparkles } from 'lucide-react'
+import { FilaSugestoesVinculo, BadgeConfiancaLeitura } from '@/components/ged/FilaSugestoesVinculo'
+
+/** Label amigável do status de leitura (select: pendente/lido/erro_leitura) */
+const LABEL_LEITURA_STATUS: Record<string, string> = {
+  pendente: 'Leitura pendente',
+  lido: 'Lido',
+  erro_leitura: 'Falha na leitura',
+}
 
 export default function Documentos() {
   const { user, tenant } = useAuth()
@@ -83,10 +89,22 @@ export default function Documentos() {
   const [selectedEmpresaId, setSelectedEmpresaId] = useState('')
   const [selectedTipo, setSelectedTipo] = useState<DocumentoTipo>('contrato_social')
   const [uploadObservacoes, setUploadObservacoes] = useState('')
+  const [uploadCompetencia, setUploadCompetencia] = useState('')
   const [uploadedFiles, setUploadedFiles] = useState<File[]>([])
   const [uploading, setUploading] = useState(false)
+
+  // Leitura inteligente do GED — resultado por arquivo (Requisito 2)
+  const [leituras, setLeituras] = useState<Record<string, LeituraGedResultado | null>>({})
+  const [lendoArquivos, setLendoArquivos] = useState(false)
+  const [processandoVinculoId, setProcessandoVinculoId] = useState<string | null>(null)
+  const leiturasRef = useRef<Record<string, LeituraGedResultado | null>>({})
   const [isDragOver, setIsDragOver] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // Mantém leiturasRef sincronizado para uso dentro de callbacks estáveis
+  useEffect(() => {
+    leiturasRef.current = leituras
+  }, [leituras])
 
   const loadData = useCallback(async () => {
     if (!tenant?.id) return
@@ -98,9 +116,7 @@ export default function Documentos() {
       ])
       setDocumentos(docs)
       setEmpresas(emps)
-      if (emps.length > 0 && !selectedEmpresaId) {
-        setSelectedEmpresaId(emps[0].id)
-      }
+      setSelectedEmpresaId((prev) => prev || emps[0]?.id || '')
     } catch (err) {
       console.error('Error loading GED docs:', err)
       toast({
@@ -111,7 +127,7 @@ export default function Documentos() {
     } finally {
       setLoading(false)
     }
-  }, [tenant?.id, selectedEmpresaId, toast])
+  }, [tenant?.id, toast])
 
   useEffect(() => {
     loadData()
@@ -149,28 +165,62 @@ export default function Documentos() {
       const filesArray = Array.from(e.dataTransfer.files).filter(
         (f) => f.size <= 26214400, // 25MB
       )
-      setUploadedFiles((prev) => [...prev, ...filesArray])
+      adicionarArquivos(filesArray)
     }
   }
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       const filesArray = Array.from(e.target.files).filter((f) => f.size <= 26214400)
-      setUploadedFiles((prev) => [...prev, ...filesArray])
+      adicionarArquivos(filesArray)
+    }
+  }
+
+  /**
+   * Ao adicionar arquivos, lê cada um ANTES do upload (leitura inteligente do GED):
+   * extrai CNPJs/tipo/competência e sugere a empresa — sem nunca vincular em silêncio.
+   * Confiança alta pré-seleciona empresa/tipo/competência (ainda com botão confirmar).
+   */
+  const adicionarArquivos = async (filesArray: File[]) => {
+    if (filesArray.length === 0) return
+    setUploadedFiles((prev) => [...prev, ...filesArray])
+    setLendoArquivos(true)
+    try {
+      const resultados: Record<string, LeituraGedResultado | null> = {}
+      for (const f of filesArray) {
+        try {
+          const leitura = await documentosService.leituraGed(f)
+          resultados[f.name] = leitura
+
+          // Pré-seleção automática (ainda confirmável no botão Concluir — nunca em silêncio)
+          if (leitura.confianca === 'alta') {
+            if (leitura.empresa_sugerida) setSelectedEmpresaId(leitura.empresa_sugerida.id)
+            if (leitura.tipo_sugerido && leitura.tipo_sugerido !== 'outros') {
+              setSelectedTipo(leitura.tipo_sugerido as DocumentoTipo)
+            }
+            if (leitura.competencia_sugerida) setUploadCompetencia(leitura.competencia_sugerida)
+          }
+        } catch (errLeitura) {
+          console.error('Leitura GED falhou para', f.name, errLeitura)
+          // Sem leitura: segue upload manual normal (estado null)
+          resultados[f.name] = null
+        }
+      }
+      setLeituras((prev) => ({ ...prev, ...resultados }))
+      const alta = Object.values(resultados).some((r) => r?.confianca === 'alta')
+      if (alta) {
+        toast({
+          title: 'Elliza identificou a empresa pelo CNPJ no conteúdo!',
+          description: 'Empresa, tipo e competência pré-selecionados — confirme para gravar.',
+        })
+      }
+    } finally {
+      setLendoArquivos(false)
     }
   }
 
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!selectedEmpresaId) {
-      toast({
-        variant: 'destructive',
-        title: 'Selecione uma empresa',
-        description: 'Todo documento deve estar vinculado a uma empresa.',
-      })
-      return
-    }
-
     if (uploadedFiles.length === 0) {
       toast({
         variant: 'destructive',
@@ -187,15 +237,56 @@ export default function Documentos() {
 
     try {
       for (const file of uploadedFiles) {
+        const leitura = leiturasRef.current[file.name] || null
+        // Confiança alta (ou seleção manual do usuário): vínculo direto.
+        // Média/baixa: grava sem empresa_id, com empresa_sugerida p/ fila de confirmação.
+        const confiaAlta = leitura?.empresa_sugerida?.id && leitura.confianca === 'alta'
+        const empresaVinculo = confiaAlta ? leitura.empresa_sugerida.id : selectedEmpresaId
+
         const formData = new FormData()
         formData.append('tenant_id', tenant.id)
-        formData.append('empresa_id', selectedEmpresaId)
+        formData.append('empresa_id', empresaVinculo)
         formData.append('nome_arquivo', file.name)
-        formData.append('tipo', selectedTipo)
+        formData.append('tipo', (leitura?.tipo_sugerido as string) || selectedTipo)
         formData.append('status', 'processado')
         formData.append('observacoes', uploadObservacoes)
         formData.append('arquivo', file)
         formData.append('usuario_upload_id', user.id)
+        if (uploadCompetencia) formData.append('competencia', uploadCompetencia)
+
+        // Campos da leitura inteligente (migration 0171).
+        // Confiança alta: grava vínculo + leitura_status 'lido'.
+        // Média/baixa: sem vínculo definitivo (empresa_id vazio) → entra na fila de sugestões.
+        const semVinculoDefinitivo = Boolean(
+          leitura?.empresa_sugerida?.id &&
+          (leitura.confianca === 'media' || leitura.confianca === 'baixa'),
+        )
+        // Média/baixa sem vínculo definitivo → 'pendente' para entrar na fila
+        // de sugestões; alta com vínculo direto → 'lido'.
+        formData.append(
+          'leitura_status',
+          semVinculoDefinitivo
+            ? 'pendente'
+            : leitura
+              ? leitura.lido
+                ? 'lido'
+                : 'pendente'
+              : 'pendente',
+        )
+        if (leitura) {
+          formData.append('empresa_sugerida', leitura.empresa_sugerida?.id || '')
+          formData.append('empresa_confianca', leitura.confianca)
+          formData.append('empresa_sugerida_fonte', leitura.empresa_sugerida?.fonte || '')
+          formData.append('leitura_metodo', leitura.metodo_leitura)
+          if (leitura.aviso_ocr) formData.append('leitura_aviso', leitura.aviso_ocr)
+          if (leitura.cnpjs_conteudo?.length)
+            formData.append('leitura_cnpjs', leitura.cnpjs_conteudo.join(', '))
+          if (leitura.competencia_sugerida)
+            formData.append('competencia_sugerida', leitura.competencia_sugerida)
+        }
+        if (semVinculoDefinitivo) {
+          formData.set('empresa_id', '')
+        }
 
         await documentosService.create(formData)
         successCount++
@@ -208,6 +299,7 @@ export default function Documentos() {
       setUploadModalOpen(false)
       setUploadedFiles([])
       setUploadObservacoes('')
+      setLeituras({})
       loadData()
     } catch (err: unknown) {
       console.error('Upload error:', err)
@@ -219,6 +311,76 @@ export default function Documentos() {
       })
     } finally {
       setUploading(false)
+    }
+  }
+
+  // Fila de sugestões — confirmar vínculo sugerido pela leitura (decisão:
+  // nunca gravar vínculo em silêncio; gravação só após confirmação humana)
+  const handleConfirmarVinculo = async (doc: Documento) => {
+    if (!doc.empresa_sugerida) return
+    setProcessandoVinculoId(doc.id)
+    try {
+      const data: Record<string, unknown> = {
+        empresa_id: doc.empresa_sugerida,
+        empresa_confianca: 'alta',
+        leitura_status: 'lido',
+      }
+      if (doc.competencia_sugerida) data.competencia = doc.competencia_sugerida
+      await documentosService.update(doc.id, data)
+      toast({ title: 'Vínculo confirmado', description: `${doc.nome_arquivo} vinculado.` })
+      loadData()
+    } catch (err: unknown) {
+      console.error('Erro ao confirmar vínculo:', err)
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao confirmar vínculo',
+        description: err instanceof Error ? err.message : 'Tente novamente.',
+      })
+    } finally {
+      setProcessandoVinculoId(null)
+    }
+  }
+
+  // Rejeitar sugestão: documento fica sem vínculo definitivo
+  const handleRejeitarVinculo = async (doc: Documento) => {
+    setProcessandoVinculoId(doc.id)
+    try {
+      const semVinculo: Record<string, unknown> = {
+        empresa_sugerida: '',
+        empresa_confianca: '',
+        leitura_status: doc.leitura_cnpjs ? 'lido' : 'pendente',
+      }
+      if (doc.leitura_cnpjs) semVinculo.empresa_confianca = 'baixa'
+      await documentosService.update(doc.id, semVinculo)
+      toast({ title: 'Sugestão rejeitada', description: 'Documento sem vínculo de empresa.' })
+      loadData()
+    } catch (err: unknown) {
+      console.error('Erro ao rejeitar sugestão:', err)
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao rejeitar sugestão',
+        description: err instanceof Error ? err.message : 'Tente novamente.',
+      })
+    } finally {
+      setProcessandoVinculoId(null)
+    }
+  }
+
+  const handleDelete = async (doc: Documento) => {
+    if (!window.confirm(`Excluir o documento "${doc.nome_arquivo}"? Essa ação não tem volta.`)) {
+      return
+    }
+    try {
+      await documentosService.delete(doc.id)
+      toast({ title: 'Documento excluído.' })
+      loadData()
+    } catch (err) {
+      console.error('Erro ao excluir documento:', err)
+      toast({
+        variant: 'destructive',
+        title: 'Erro ao excluir',
+        description: 'Não foi possível excluir o documento.',
+      })
     }
   }
 
@@ -244,6 +406,18 @@ export default function Documentos() {
       default:
         return <Badge variant="outline">{status}</Badge>
     }
+  }
+
+  const nomeEmpresa = (doc: Documento) => {
+    const vinculada = doc.expand?.empresa_id?.nome_fantasia || doc.expand?.empresa_id?.razao_social
+    if (vinculada) return vinculada
+    // Sem vínculo definitivo: mostra a sugestão da leitura, se houver
+    const sugerida =
+      doc.expand?.empresa_sugerida?.nome_fantasia ||
+      doc.expand?.empresa_sugerida?.razao_social ||
+      empresas.find((e) => e.id === doc.empresa_sugerida)?.nome_fantasia ||
+      empresas.find((e) => e.id === doc.empresa_sugerida)?.razao_social
+    return sugerida ? `Sugerida: ${sugerida}` : 'Sem vínculo'
   }
 
   const isPreviewablePdf = (doc: Documento) => {
@@ -334,6 +508,15 @@ export default function Documentos() {
         </div>
       </div>
 
+      {/* Fila de sugestões pendentes de confirmação do vínculo (leitura inteligente) */}
+      <FilaSugestoesVinculo
+        documentos={documentos}
+        empresas={empresas}
+        onConfirmar={handleConfirmarVinculo}
+        onRejeitar={handleRejeitarVinculo}
+        processandoId={processandoVinculoId}
+      />
+
       {/* Grid of Cards (3 per row desktop) */}
       {loading ? (
         <div className="flex h-48 items-center justify-center">
@@ -366,7 +549,6 @@ export default function Documentos() {
                 onClick={() => setSelectedDoc(doc)}
                 className="rounded-2xl border border-slate-200/80 bg-white hover:border-[#0FA3A3]/50 hover:shadow-md transition-all cursor-pointer group flex flex-col justify-between"
               >
-                {' '}
                 <CardContent className="p-4 space-y-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3 overflow-hidden">
@@ -389,11 +571,7 @@ export default function Documentos() {
                         </div>
                         <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-[#64748B]">
                           <Building2 className="h-3 w-3 text-[#94A3B8] shrink-0" />
-                          <span className="truncate">
-                            {doc.expand?.empresa_id?.nome_fantasia ||
-                              doc.expand?.empresa_id?.razao_social ||
-                              'Empresa'}
-                          </span>
+                          <span className="truncate">{nomeEmpresa(doc)}</span>
                         </div>
                       </div>
                     </div>
@@ -405,6 +583,37 @@ export default function Documentos() {
                       <span>Tipo:</span>
                       <span className="font-semibold text-[#1A2333] capitalize">
                         {doc.tipo.replace('_', ' ')}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span>Vínculo:</span>
+                      <span className="flex items-center gap-1">
+                        <span className="font-semibold text-[#1A2333] truncate max-w-[140px]">
+                          {nomeEmpresa(doc)}
+                        </span>
+                        <BadgeConfiancaLeitura doc={doc} />
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span>Leitura:</span>
+                      <span className="flex items-center gap-1.5">
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            'text-[9px] font-bold py-0 h-4',
+                            doc.leitura_status === 'lido' &&
+                              'bg-emerald-50 text-emerald-700 border-emerald-200',
+                            doc.leitura_status === 'pendente' &&
+                              'bg-amber-50 text-amber-800 border-amber-200',
+                            doc.leitura_status === 'erro_leitura' &&
+                              'bg-red-50 text-red-700 border-red-200',
+                          )}
+                        >
+                          {LABEL_LEITURA_STATUS[doc.leitura_status || ''] || 'Sem leitura'}
+                        </Badge>
+                        {doc.leitura_metodo && doc.leitura_metodo !== 'nenhum' && (
+                          <ScanText className="h-3 w-3 text-slate-400" aria-hidden="true" />
+                        )}
                       </span>
                     </div>
                     {doc.origem_documento && (
@@ -484,6 +693,10 @@ export default function Documentos() {
                   ))}
                 </SelectContent>
               </Select>
+              <p className="text-[10px] text-[#94A3B8]">
+                Sem empresa selecionada: o arquivo entra na fila de sugestões para confirmação
+                posterior.
+              </p>
             </div>
 
             <div className="space-y-1.5">
@@ -544,32 +757,70 @@ export default function Documentos() {
               />
             </div>
 
+            {/* Leitura em andamento */}
+            {lendoArquivos && (
+              <div className="flex items-center gap-2 rounded-xl bg-purple-50 border border-purple-200 p-2.5 text-[11px] text-purple-800">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>Elliza está lendo os arquivos (extração de CNPJ, tipo e competência)...</span>
+              </div>
+            )}
+
             {/* Selected files list */}
             {uploadedFiles.length > 0 && (
               <div className="space-y-1.5 max-h-36 overflow-y-auto">
                 <p className="text-[11px] font-bold text-[#64748B]">
                   Arquivos selecionados ({uploadedFiles.length}):
                 </p>
-                {uploadedFiles.map((f, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-1.5 text-xs"
-                  >
-                    <span className="truncate max-w-xs">{f.name}</span>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] text-[#94A3B8]">
-                        {(f.size / (1024 * 1024)).toFixed(2)} MB
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setUploadedFiles((prev) => prev.filter((_, i) => i !== idx))}
-                        className="text-[#94A3B8] hover:text-red-500"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
+                {uploadedFiles.map((f, idx) => {
+                  const leitura = leituras[f.name]
+                  return (
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-1.5 text-xs gap-2"
+                    >
+                      <span className="truncate max-w-[45%]">{f.name}</span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        {leitura && leitura.empresa_sugerida && (
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              'text-[9px] font-bold py-0 h-4 max-w-[160px]',
+                              leitura.confianca === 'alta'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : leitura.confianca === 'media'
+                                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                  : 'bg-slate-100 text-slate-600 border-slate-200',
+                            )}
+                            title={`Sugerida: ${leitura.empresa_sugerida.nome}`}
+                          >
+                            {leitura.empresa_sugerida.nome}
+                          </Badge>
+                        )}
+                        {leitura?.aviso_ocr && (
+                          <span
+                            className="text-[10px] text-orange-700 truncate max-w-[140px]"
+                            title={leitura.aviso_ocr}
+                          >
+                            ⚠ {leitura.aviso_ocr}
+                          </span>
+                        )}
+                        <span className="text-[10px] text-[#94A3B8] shrink-0">
+                          {(f.size / (1024 * 1024)).toFixed(2)} MB
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setUploadedFiles((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="text-[#94A3B8] hover:text-red-500"
+                          aria-label={`Remover ${f.name}`}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             )}
 
@@ -601,7 +852,7 @@ export default function Documentos() {
               </Button>
               <Button
                 type="submit"
-                disabled={uploading || uploadedFiles.length === 0}
+                disabled={uploading || uploadedFiles.length === 0 || lendoArquivos}
                 className="gap-2 rounded-xl bg-[#0FA3A3] hover:bg-[#0C8585] text-white font-semibold text-xs shadow-xs"
               >
                 {uploading ? (
@@ -631,9 +882,8 @@ export default function Documentos() {
                   {selectedDoc?.nome_arquivo}
                 </DialogTitle>
                 <DialogDescription className="text-xs text-[#64748B]">
-                  {selectedDoc?.expand?.empresa_id?.nome_fantasia ||
-                    selectedDoc?.expand?.empresa_id?.razao_social}{' '}
-                  • Enviado em {formatDatePtBr(selectedDoc?.created)}
+                  {nomeEmpresa(selectedDoc as Documento)} • Enviado em{' '}
+                  {formatDatePtBr(selectedDoc?.created)}
                 </DialogDescription>
               </div>
             </div>
@@ -697,6 +947,46 @@ export default function Documentos() {
                       {selectedDoc.tipo.replace('_', ' ')}
                     </p>
                   </div>
+                  <div>
+                    <span className="text-[#64748B]">Vínculo de empresa:</span>
+                    <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                      <Badge variant="outline" className="text-[10px] max-w-[180px]">
+                        <Building2 className="h-3 w-3 mr-1" aria-hidden="true" />
+                        <span className="truncate">{nomeEmpresa(selectedDoc)}</span>
+                      </Badge>
+                      <BadgeConfiancaLeitura doc={selectedDoc} />
+                    </div>
+                  </div>
+                  {(selectedDoc.leitura_status || selectedDoc.leitura_metodo) && (
+                    <div>
+                      <span className="text-[#64748B]">Leitura inteligente:</span>
+                      <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                        <Badge variant="outline" className="text-[10px]">
+                          {LABEL_LEITURA_STATUS[selectedDoc.leitura_status || ''] || 'Sem leitura'}
+                        </Badge>
+                        {selectedDoc.leitura_metodo && (
+                          <Badge variant="outline" className="text-[10px] font-mono">
+                            {selectedDoc.leitura_metodo}
+                          </Badge>
+                        )}
+                      </div>
+                      {selectedDoc.leitura_aviso && (
+                        <p className="text-[10px] text-orange-700 mt-1">
+                          ⚠ {selectedDoc.leitura_aviso}
+                        </p>
+                      )}
+                      {selectedDoc.leitura_cnpjs && (
+                        <p className="text-[10px] font-mono text-slate-500 mt-1 break-all">
+                          CNPJs lidos: {selectedDoc.leitura_cnpjs}
+                        </p>
+                      )}
+                      {selectedDoc.competencia_sugerida && (
+                        <p className="text-[10px] text-slate-500 mt-1">
+                          Competência sugerida: {selectedDoc.competencia_sugerida}
+                        </p>
+                      )}
+                    </div>
+                  )}
                   <div>
                     <span className="text-[#64748B]">Origem:</span>
                     <div className="mt-1 flex items-center gap-1.5">

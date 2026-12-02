@@ -80,7 +80,7 @@ export const DashboardTarefasDepto: React.FC<DashboardTarefasDeptoProps> = ({
         const ob = obrigacoes.find(
           (o) => o.tipo === a.obrigacao && o.competencia === dataCompetenciaStr,
         )
-        const status =
+        const status: TarefaPainelItem['status'] =
           ob?.status === 'entregue' ? 'entregue' : dataVenc < now ? 'vencida' : 'a_vencer'
         const empresa = ob?.empresa_id ? empresas.find((e) => e.id === ob.empresa_id) : undefined
         return {

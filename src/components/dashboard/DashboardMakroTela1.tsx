@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React, { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Gauge,
@@ -69,6 +69,25 @@ export const DashboardMakroTela1: React.FC<DashboardMakroTela1Props> = ({
   competencia,
   onMarcarEntregue,
 }) => {
+  // Requisito 1: departamento selecionado para abrir as tarefas inline (drawer)
+  const [deptoAberto, setDeptoAberto] = useState<{
+    chave: string
+    nome: string
+    cor: string
+    bg: string
+  } | null>(null)
+  const [marcandoId, setMarcandoId] = useState<string | null>(null)
+
+  const handleMarcarEntregue = async (obrigacaoId: string) => {
+    if (!onMarcarEntregue) return
+    setMarcandoId(obrigacaoId)
+    try {
+      await onMarcarEntregue(obrigacaoId)
+    } finally {
+      setMarcandoId(null)
+    }
+  }
+
   // Perfis distintos das empresas do tenant
   const perfisAtivos = useMemo(() => {
     const s = new Set<EmpresaRegime>()
@@ -262,7 +281,7 @@ export const DashboardMakroTela1: React.FC<DashboardMakroTela1Props> = ({
         obrigacoes={obrigacoes}
         empresas={empresas}
         competencia={competencia}
-        perfisAtivos={perfisAtivosChaves}
+        perfisAtivos={perfisAtivos}
         onMarcarEntregue={handleMarcarEntregue}
         marcandoId={marcandoId}
         onClose={() => setDeptoAberto(null)}

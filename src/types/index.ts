@@ -250,6 +250,12 @@ export type OrigemDocumentoGed =
   | 'sistema'
   | 'link_publico'
 
+export type ConfiancaLeituraGed = 'alta' | 'media' | 'baixa'
+
+export type FonteSugestaoGed = 'conteudo' | 'nome_arquivo'
+
+export type LeituraStatusGed = 'pendente' | 'lido' | 'erro_leitura'
+
 export interface Documento extends RecordModel {
   tenant_id: string
   empresa_id: string
@@ -262,9 +268,19 @@ export interface Documento extends RecordModel {
   chave_acesso_nfe?: string
   usuario_upload_id: string
   data_upload: string
+  /** Leitura inteligente do GED (migration 0171) */
+  empresa_sugerida?: string
+  empresa_confianca?: ConfiancaLeituraGed
+  empresa_sugerida_fonte?: FonteSugestaoGed
+  leitura_status?: LeituraStatusGed
+  leitura_metodo?: 'toMarkdown' | 'bytes' | 'nome_arquivo' | 'nenhum'
+  leitura_aviso?: string
+  leitura_cnpjs?: string
+  competencia_sugerida?: string
   expand?: {
     empresa_id?: Empresa
     usuario_upload_id?: User
+    empresa_sugerida?: Empresa
   }
 }
 
