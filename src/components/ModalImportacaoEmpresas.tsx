@@ -307,43 +307,45 @@ export function ModalImportacaoEmpresas({
     if (!tenantId) return
     setExecutando(true)
 
-    const empresasValidasParaEnvio: EmpresaMigracaoLinhaItem[] = linhasValidadas
-      .filter((l) => l.status !== 'erro')
-      .map((l) => ({
-        linha: l.linhaNumero,
-        razao_social: l.dados.razao_social || '',
-        nome_fantasia: l.dados.nome_fantasia,
-        cnpj: l.dados.cnpj || '',
-        inscricao_estadual: l.dados.inscricao_estadual,
-        inscricao_municipal: l.dados.inscricao_municipal,
-        regime_tributario: l.dados.regime_tributario,
-        porte: l.dados.porte,
-        data_abertura: l.dados.data_abertura,
-        cnae: l.dados.cnae,
-        natureza_juridica: l.dados.natureza_juridica,
-        cep: l.dados.cep,
-        logradouro: l.dados.logradouro,
-        numero: l.dados.numero,
-        complemento: l.dados.complemento,
-        bairro: l.dados.bairro,
-        cidade: l.dados.cidade,
-        uf: l.dados.uf,
-        email: l.dados.email,
-        telefone: l.dados.telefone,
-        site: l.dados.site,
-        socios: l.dados.socios,
-        honorarios_mensais: l.dados.honorarios_mensais,
-        certificado_validade: l.dados.certificado_validade,
-        certificado_emissor: l.dados.certificado_emissor,
-        certificado_serie: l.dados.certificado_serie,
-        observacoes: l.dados.observacoes,
-      }))
+    // Envia TODAS as linhas (inclusive as com erro de dados essenciais): o backend
+    // valida linha a linha, pula as inválidas e as reporta no relatório final,
+    // sem nunca abortar o lote por causa de campos em branco ou ausentes.
+    const empresasValidasParaEnvio: EmpresaMigracaoLinhaItem[] = linhasValidadas.map((l) => ({
+      linha: l.linhaNumero,
+      razao_social: l.dados.razao_social || '',
+      nome_fantasia: l.dados.nome_fantasia,
+      cnpj: l.dados.cnpj || '',
+      inscricao_estadual: l.dados.inscricao_estadual,
+      inscricao_municipal: l.dados.inscricao_municipal,
+      regime_tributario: l.dados.regime_tributario,
+      porte: l.dados.porte,
+      data_abertura: l.dados.data_abertura,
+      cnae: l.dados.cnae,
+      natureza_juridica: l.dados.natureza_juridica,
+      cep: l.dados.cep,
+      logradouro: l.dados.logradouro,
+      numero: l.dados.numero,
+      complemento: l.dados.complemento,
+      bairro: l.dados.bairro,
+      cidade: l.dados.cidade,
+      uf: l.dados.uf,
+      email: l.dados.email,
+      telefone: l.dados.telefone,
+      site: l.dados.site,
+      socios: l.dados.socios,
+      honorarios_mensais: l.dados.honorarios_mensais,
+      certificado_validade: l.dados.certificado_validade,
+      certificado_emissor: l.dados.certificado_emissor,
+      certificado_serie: l.dados.certificado_serie,
+      observacoes: l.dados.observacoes,
+    }))
 
     if (empresasValidasParaEnvio.length === 0) {
       toast({
         variant: 'destructive',
-        title: 'Nenhuma linha válida',
-        description: 'Corrija os erros nas colunas obrigatórias antes de importar.',
+        title: 'Nenhuma empresa importável',
+        description:
+          'Nenhuma linha pôde ser importada: verifique se a planilha contém ao menos o CNPJ de cada empresa.',
       })
       setExecutando(false)
       return
@@ -362,9 +364,15 @@ export function ModalImportacaoEmpresas({
       setEtapa('relatorio')
       onImportacaoSucesso()
 
+      const totalIgnoradas =
+        res.resumo.erros +
+        res.resumo.puladas +
+        (linhasValidadas.length - empresasValidasParaEnvio.length)
+      const detalheIgnoradas = totalIgnoradas > 0 ? `, ${totalIgnoradas} linha(s) ignorada(s)` : ''
+
       toast({
         title: 'Migração concluída!',
-        description: `${res.resumo.importadas} nova(s) empresa(s) importada(s), ${res.resumo.atualizadas} atualizada(s).`,
+        description: `${res.resumo.importadas} nova(s) empresa(s) importada(s), ${res.resumo.atualizadas} atualizada(s)${detalheIgnoradas}. Veja o relatório para os motivos.`,
       })
     } catch (err: unknown) {
       console.error('Erro na execução da migração:', err)
@@ -1316,7 +1324,7 @@ export function ModalImportacaoEmpresas({
               <Button
                 type="button"
                 onClick={() => setEtapa('certificados')}
-                disabled={totalValidas + totalComAvisos === 0}
+                disabled={linhasValidadas.length === 0}
                 className="gap-2 rounded-xl bg-[#0FA3A3] hover:bg-[#0C8585] text-white font-semibold text-xs h-9 px-5 shadow-xs"
               >
                 <span>Avançar para Certificados (Opcional)</span>
@@ -1328,7 +1336,7 @@ export function ModalImportacaoEmpresas({
               <Button
                 type="button"
                 onClick={handleExecutarMigracao}
-                disabled={executando || totalValidas + totalComAvisos === 0}
+                disabled={executando || linhasValidadas.length === 0}
                 className="gap-2 rounded-xl bg-[#0FA3A3] hover:bg-[#0C8585] text-white font-semibold text-xs h-9 px-6 shadow-xs"
               >
                 {executando ? (
@@ -1342,7 +1350,9 @@ export function ModalImportacaoEmpresas({
                     <span>
                       {certificadosAnexados.length > 0
                         ? `Confirmar e Importar (${totalValidas + totalComAvisos} empresas + ${certificadosAnexados.length} certs)`
-                        : `Importar sem Certificados (${totalValidas + totalComAvisos} empresas)`}
+                        : totalValidas + totalComAvisos > 0
+                          ? `Importar sem Certificados (${totalValidas + totalComAvisos} empresas)`
+                          : 'Importar mesmo assim (todas as linhas serão ignoradas e reportadas)'}
                     </span>
                   </>
                 )}

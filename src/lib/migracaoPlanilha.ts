@@ -509,12 +509,13 @@ export function validarLinhasMigracao(
     const erros: string[] = []
     const avisos: string[] = []
 
-    // 1. Validação de Razão Social
+    // 1. Razão Social em branco NÃO bloqueia: a linha é importada e a empresa
+    // fica identificada pelo CNPJ (apenas um aviso é exibido).
     if (!obj.razao_social || obj.razao_social.trim().length === 0) {
-      erros.push('Razão Social obrigatória não preenchida.')
+      avisos.push('Razão Social em branco — a empresa será identificada pelo CNPJ.')
     }
 
-    // 2. Validação de CNPJ
+    // 2. Validação de CNPJ (essencial — sem isso a linha não pode ser importada)
     if (!obj.cnpj || obj.cnpj.trim().length === 0) {
       erros.push('CNPJ obrigatório não preenchido.')
     } else {
@@ -522,10 +523,9 @@ export function validarLinhasMigracao(
       if (cleanCnpj.length !== 14) {
         erros.push(`CNPJ incompleto (${cleanCnpj.length} dígitos em vez de 14).`)
       } else if (!isValidCnpj(cleanCnpj)) {
-        erros.push('CNPJ inválido (dígitos verificadores incorretos).')
+        erros.push('CNPJ com dígitos verificadores incorretos.')
       }
     }
-
     // Checar se há CNPJs repetidos na própria planilha
     if (obj.cnpj) {
       const cleanCnpj = obj.cnpj.replace(/\D/g, '')

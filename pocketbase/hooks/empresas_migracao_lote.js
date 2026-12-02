@@ -6,7 +6,7 @@ routerAdd(
   '/backend/v1/empresas/migracao-lote',
   (e) => {
     try {
-      const authUser = e.get('authRecord')
+      const authUser = e.auth
       if (!authUser) {
         return e.json(401, {
           success: false,
@@ -142,17 +142,17 @@ routerAdd(
         const item = empresasInput[index]
         const linhaNum = item.linha || index + 1
         const rawCnpj = item.cnpj ? String(item.cnpj).replace(/\D/g, '') : ''
-        const razaoSocial = item.razao_social ? String(item.razao_social).trim() : ''
+        let razaoSocial = item.razao_social ? String(item.razao_social).trim() : ''
         const nomeFantasia = item.nome_fantasia ? String(item.nome_fantasia).trim() : ''
 
-        if (!razaoSocial) {
+        if (!razaoSocial && !rawCnpj) {
           totalErros++
           relatorioLinhas.push({
             linha: linhaNum,
-            cnpj: rawCnpj || 'Não informado',
+            cnpj: 'Não informado',
             razao_social: '(Vazio)',
             status: 'erro',
-            motivo: 'Razão Social é obrigatória.',
+            motivo: 'Linha sem identificação: informe ao menos o CNPJ (Razão Social em branco).',
           })
           continue
         }
@@ -164,7 +164,7 @@ routerAdd(
             cnpj: 'Não informado',
             razao_social: razaoSocial,
             status: 'erro',
-            motivo: 'CNPJ ausente ou vazio.',
+            motivo: 'CNPJ ausente ou vazio — identificação essencial para a migração.',
           })
           continue
         }
@@ -179,6 +179,11 @@ routerAdd(
             motivo: 'CNPJ inválido (dígitos verificadores incorretos).',
           })
           continue
+        }
+
+        // Razão Social em branco não bloqueia: usa o CNPJ como identificação da empresa.
+        if (!razaoSocial) {
+          razaoSocial = rawCnpj.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')
         }
 
         const existe = mapCnpjExistente[rawCnpj]
