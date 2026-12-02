@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   Clock,
+  ListChecks,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -18,6 +19,7 @@ import { Progress } from '@/components/ui/progress'
 import { Button } from '@/components/ui/button'
 import type { AgendaTributaria, Empresa, EmpresaRegime } from '@/types'
 import { cn } from '@/lib/utils'
+import { DashboardTarefasDepto } from '@/components/dashboard/DashboardTarefasDepto'
 
 const LABEL_PERFIL: Record<string, string> = {
   simples_nacional: 'Simples Nacional',
@@ -56,6 +58,7 @@ interface DashboardMakroTela1Props {
   empresas: Empresa[]
   loading?: boolean
   competencia: string
+  onMarcarEntregue?: (obrigacaoId: string) => Promise<void> | void
 }
 
 export const DashboardMakroTela1: React.FC<DashboardMakroTela1Props> = ({
@@ -64,6 +67,7 @@ export const DashboardMakroTela1: React.FC<DashboardMakroTela1Props> = ({
   empresas,
   loading = false,
   competencia,
+  onMarcarEntregue,
 }) => {
   // Perfis distintos das empresas do tenant
   const perfisAtivos = useMemo(() => {
@@ -238,9 +242,31 @@ export const DashboardMakroTela1: React.FC<DashboardMakroTela1Props> = ({
                 Sem obrigações ativas nesta competência.
               </p>
             )}
+            <button
+              type="button"
+              onClick={() => setDeptoAberto(d)}
+              className="mt-3 w-full flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white/80 px-3 py-1.5 text-[11px] font-bold text-[#0FA3A3] hover:bg-teal-50 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0FA3A3]"
+              aria-label={`Abrir tarefas do departamento ${d.nome} aqui`}
+            >
+              <ListChecks className="h-3.5 w-3.5" />
+              Ver tarefas aqui
+            </button>
           </Card>
         ))}
       </div>
+
+      {/* Tarefas por departamento inline — Requisito 1 */}
+      <DashboardTarefasDepto
+        depto={deptoAberto}
+        agenda={agenda}
+        obrigacoes={obrigacoes}
+        empresas={empresas}
+        competencia={competencia}
+        perfisAtivos={perfisAtivosChaves}
+        onMarcarEntregue={handleMarcarEntregue}
+        marcandoId={marcandoId}
+        onClose={() => setDeptoAberto(null)}
+      />
 
       {/* Grade de obrigações da agenda tributária */}
       <Card className="rounded-2xl border-[#E2E8F0] shadow-2xs overflow-hidden">

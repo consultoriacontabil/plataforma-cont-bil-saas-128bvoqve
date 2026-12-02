@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T01:14:48.860Z",
+  "generatedAt": "2026-12-02T01:48:13.150Z",
   "collections": [
     {
       "name": "users",
@@ -679,6 +679,59 @@
         },
         {
           "name": "competencia",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "leitura_status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["pendente", "lido", "erro_leitura"]
+        },
+        {
+          "name": "leitura_metodo",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["toMarkdown", "bytes", "nome_arquivo", "nenhum"]
+        },
+        {
+          "name": "leitura_aviso",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "empresa_confianca",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["alta", "media", "baixa"]
+        },
+        {
+          "name": "empresa_sugerida_fonte",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["conteudo", "nome_arquivo"]
+        },
+        {
+          "name": "empresa_sugerida",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "empresas"
+        },
+        {
+          "name": "leitura_cnpjs",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "competencia_sugerida",
           "type": "text",
           "required": false,
           "system": false

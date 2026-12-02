@@ -540,6 +540,7 @@ export default function Dashboard() {
           empresas={empresas}
           loading={loadingInitial}
           competencia={competenciaMakro}
+          onMarcarEntregue={handleMarcarObrigacaoEntregue}
         />
       </section>
 
